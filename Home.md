@@ -60,6 +60,18 @@ The registry derives a minimal JSON schema from each handler signature: every pa
 
 ---
 
+## Troubleshooting
+
+**`uv sync` fails to resolve or build.** The project declares its wheel package explicitly, so a clean `uv sync --dev` should resolve all 70-odd packages. If you see a stale environment warning about `VIRTUAL_ENV`, it is harmless: uv targets the project `.venv`, not whatever shell you activated. Pass `--active` only if you deliberately want the active environment.
+
+**No tools show up in `tools/list`.** Tools register as a side effect of importing the plugin package, so a plugin only appears if its package is imported on start. Confirm the plugin lives under `src/mcp_toolkit/plugins/<name>/handlers.py` and that the handlers module is imported. Run `uv run mcp-toolkit doctor` to print the number of registered tools.
+
+**HTTP transport returns 401 or 403.** Auth is controlled by `MCP_AUTH`. With `MCP_AUTH=none` every request passes; with `api_key` or `oauth` you must present a valid credential. For local development over stdio, set `MCP_AUTH=none`. Check that the env prefix is correct: every setting uses the `MCP_` prefix, so it is `MCP_AUTH`, not `AUTH`.
+
+**No traces in my collector.** Telemetry is opt-in. Set `MCP_OTEL_ENDPOINT` to your OTLP collector URL; if it is unset, the server still emits structured JSON logs via structlog but exports no spans. Verify the endpoint is reachable from the container, not just from your host.
+
+**The sarmalink plugin reports it is not configured.** Set `MCP_SARMALINK_API_KEY`. Running `uv run mcp-toolkit doctor` reports whether SarmaLink is configured.
+
 ## Wiki pages
 
 - [Architecture](Architecture) — transport diagram, tool registration flow, transport selection
