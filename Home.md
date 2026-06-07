@@ -19,7 +19,7 @@ MCP became the default integration layer for agents, and most reference servers 
 ## Key features
 
 - **MCP 1.0 compliant.** `initialize` with protocol version negotiation (`2025-06-18`, `2025-03-26`, `2024-11-05`), `notifications/initialized`, `ping`, `tools/list`, `tools/call` with content blocks and structured results.
-- **Two transports, one code path.** stdio (JSON-RPC 2.0) and streamable HTTP (`POST /mcp`) share one protocol layer.
+- **Two transports, one code path.** stdio (JSON-RPC 2.0) and streamable HTTP (`POST /mcp`) share one protocol layer. Both accept JSON-RPC 2.0 batches: send an array of messages, get an array of responses back, dispatched concurrently.
 - **Auth.** API key (constant-time) or OAuth 2.1 bearer tokens validated against the issuer JWKS, selected by `MCP_AUTH`. `mcp-toolkit login` runs the OAuth 2.1 PKCE flow.
 - **Schema validation.** Input schema generated from handler type hints, arguments validated per call, optional output schema validated on return and surfaced as `structuredContent`.
 - **Per-client rate limiting** via a token bucket, enabled with `MCP_RATE_LIMIT_RPS`.
@@ -47,7 +47,7 @@ graph TD
   Reg -->|OTLP| OTEL[collector]
 ```
 
-A single `serve()` call selects the transport from settings, configures telemetry, and imports the plugin packages. Importing a plugin runs its `@registry.tool` decorators, which is the only registration step. Both transports parse a JSON-RPC message and hand it to `protocol.dispatch`, the single source of MCP behaviour, so a tool written once behaves identically over stdio and HTTP.
+A single `serve()` call selects the transport from settings, configures telemetry, and imports the plugin packages. Importing a plugin runs its `@registry.tool` decorators, which is the only registration step. Both transports parse the request body and hand it to `protocol.dispatch_batch`, which routes a single message to `protocol.dispatch` and a JSON-RPC 2.0 batch array to a concurrent fan-out, so a tool written once behaves identically over stdio and HTTP.
 
 The registry derives a JSON Schema from each handler's type hints: `str` becomes `string`, `int` becomes `integer`, `list[str]` becomes an array of strings, parameters without a default become required, and the schema sets `additionalProperties: false`. Arguments are validated on every call; declare an `output_schema` and the return value is validated too. Each call runs inside an OpenTelemetry span recording the tool name, argument count, duration, and any error.
 

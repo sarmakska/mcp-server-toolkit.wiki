@@ -54,9 +54,17 @@ uv run mcp-toolkit run --transport http --port 8000
 # MCP JSON-RPC endpoint
 curl -s localhost:8000/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 
+# JSON-RPC 2.0 batch: an array in, an array out (notifications omitted)
+curl -s localhost:8000/mcp -d '[
+  {"jsonrpc":"2.0","id":1,"method":"ping"},
+  {"jsonrpc":"2.0","id":2,"method":"tools/list"}
+]'
+
 # REST convenience surface
 curl -s localhost:8000/tools
 curl -s localhost:8000/health
 ```
+
+Batches also work over stdio: put the whole array on a single line. Note that MCP revision `2025-06-18` dropped batching, so use it with clients negotiating `2025-03-26` or `2024-11-05`.
 
 Turn on auth before exposing it. See [Auth-Modes](Auth-Modes). Front it with TLS termination from your platform or Caddy for production use; see [Deployment](Deployment).

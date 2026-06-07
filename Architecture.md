@@ -8,8 +8,9 @@ graph TD
   C -->|stdio JSON-RPC| S[transports/stdio.py]
   C -->|streamable HTTP POST /mcp| H[transports/http.py]
   H --> A[auth: api_key / oauth + rate limit]
-  S --> D[protocol.dispatch]
-  A --> D
+  S --> B[protocol.dispatch_batch]
+  A --> B
+  B -->|per message| D[protocol.dispatch]
   D --> R[registry.Registry.call]
   R --> V[jsonschema validation]
   R --> T[OpenTelemetry span]
@@ -36,13 +37,17 @@ graph TD
 
 ## Protocol layer
 
-Both transports parse a JSON-RPC message and hand it to `protocol.dispatch`, the single source of truth for MCP behaviour:
+Both transports parse the request body and hand it to `protocol.dispatch_batch`. That entry point routes a single JSON object to `protocol.dispatch`, the single source of truth for MCP behaviour, and a top-level JSON array (a JSON-RPC 2.0 batch) to a concurrent fan-out over `dispatch`:
 
 - `initialize`: negotiates the protocol version (newest supported wins if the client asks for something unknown) and returns `serverInfo` and `capabilities`.
 - `notifications/initialized`: acknowledged with no response, as notifications must be.
 - `ping`: returns an empty result.
 - `tools/list`: returns advertised tools, including `outputSchema` where declared.
 - `tools/call`: validates arguments, runs the handler, returns content blocks. A string becomes a text block; a dict is JSON-encoded and also returned as `structuredContent`. Validation errors map to `-32602`, unknown tools to `-32601`, and handler exceptions to a tool result with `isError: true`.
+
+### Batch requests
+
+`dispatch_batch` implements JSON-RPC 2.0 batching: members are dispatched concurrently with `asyncio.gather`, the responses are returned as an array in input order, and notification members (no `id`) are omitted. An empty array is rejected with `-32600`, a batch of only notifications produces no response body, and a non-object member yields a per-member `-32600` error rather than failing the whole batch. MCP revision `2025-06-18` removed batching, so this stays a transport-level convenience for clients negotiating `2025-03-26` or `2024-11-05`; the server still accepts a batch from any client rather than rejecting older ones.
 
 ## Tool registration flow
 
